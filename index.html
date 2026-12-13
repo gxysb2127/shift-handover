@@ -1,0 +1,1447 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#1f4e79">
+<title>验收班交接班记录</title>
+<style>
+  :root{
+    --canvas:#eef1f4;
+    --surface:#ffffff;
+    --ink:#12212e;
+    --ink-2:#51636f;
+    --ink-3:#8394a0;
+    --line:#d3dbe2;
+    --line-strong:#9fb0bd;
+    --accent:#1f4e79;
+    --accent-ink:#ffffff;
+    --accent-soft:#e3ecf4;
+    --ok:#1a6b4f;
+    --ok-soft:#e2f1ea;
+    --warn:#a45b12;
+    --warn-soft:#fbefdf;
+    --bad:#a5281f;
+    --bad-soft:#fbe6e4;
+    --radius:4px;
+    --radius-lg:6px;
+    --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px;
+    --font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+    --focus:#2f7dc4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--font);background:var(--canvas);color:var(--ink);
+    font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%;padding-bottom:60px;
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:0 clamp(10px,3vw,20px)}
+  h1,h2,h3{margin:0;font-weight:650;letter-spacing:.01em}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{background:var(--accent);color:var(--accent-ink);position:sticky;top:0;z-index:30;box-shadow:0 1px 0 rgba(0,0,0,.12)}
+  .topbar .wrap{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+  .topbar h1{font-size:17px;white-space:nowrap}
+  .topbar .sub{font-size:12px;opacity:.72;border-left:1px solid rgba(255,255,255,.35);padding-left:10px;white-space:nowrap}
+  .topbar .spacer{flex:1}
+  .who{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+  .who b{font-weight:650}
+  .who .lnk{background:none;border:0;color:rgba(255,255,255,.8);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px 0 2px 4px;font-family:inherit}
+
+  /* ---------- 页签 ---------- */
+  .tabs{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  .tabs .wrap{display:flex;gap:2px;padding:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tabs .wrap::-webkit-scrollbar{display:none}
+  .tabs button{
+    flex:1 0 auto;border:0;background:none;font-family:inherit;font-size:14px;
+    padding:12px 14px;color:var(--ink-2);cursor:pointer;border-bottom:2px solid transparent;
+    white-space:nowrap;-webkit-tap-highlight-color:transparent;
+  }
+  .tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
+
+  /* ---------- 面板 ---------- */
+  .panel{display:none}
+  .panel.is-on{display:block}
+
+  /* ---------- 卡片 ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);margin-top:var(--sp-3);overflow:hidden}
+  .card-hd{display:flex;align-items:center;gap:8px;padding:11px var(--sp-4);border-bottom:1px solid var(--line);background:#f8fafb}
+  .card-hd h2{font-size:14px;letter-spacing:.02em}
+  .card-hd .hint{font-size:12px;color:var(--ink-3)}
+  .card-hd .spacer{flex:1}
+  .card-bd{padding:var(--sp-4)}
+
+  /* ---------- 表单 ---------- */
+  .fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .fld > span{font-size:12px;color:var(--ink-2);letter-spacing:.02em}
+  .fld > span .req{color:var(--bad)}
+  input[type=text],input[type=date],input[type=time],select,textarea{
+    font-family:inherit;font-size:16px;color:var(--ink);background:var(--surface);
+    border:1px solid var(--line-strong);border-radius:var(--radius);padding:9px 10px;width:100%;min-width:0;
+  }
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--focus);outline-offset:-1px;border-color:var(--focus)}
+  textarea{resize:vertical;min-height:64px;line-height:1.6}
+  .row{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:flex-end;margin-bottom:var(--sp-3)}
+  .row .fld{flex:1 1 170px}
+
+  .btn{
+    font-family:inherit;font-size:14px;line-height:1.2;padding:9px 15px;min-height:40px;
+    border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--surface);
+    color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .btn:hover{background:#f4f7f9}
+  .btn:active{transform:translateY(1px)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  .btn-primary:hover{background:#183d5f}
+  .btn-ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+  .btn-sm{font-size:13px;padding:6px 11px;min-height:34px}
+  .btn-block{display:block;width:100%;padding:12px;font-size:15px;margin-top:var(--sp-2)}
+  .actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+  .actions .spacer{flex:1}
+
+  /* ---------- 提示 ---------- */
+  .note{
+    margin:0 0 var(--sp-3);padding:9px 11px;font-size:13px;line-height:1.6;
+    color:var(--ink-2);background:#f4f7f9;border-left:3px solid var(--line-strong);border-radius:0 var(--radius) var(--radius) 0;
+  }
+  .note:last-child{margin-bottom:0}
+  .note b{color:var(--ink)}
+  .note.is-warn{border-left-color:var(--warn);background:var(--warn-soft);color:#6d3f0c}
+  .note.is-bad{border-left-color:var(--bad);background:var(--bad-soft);color:#6d1a14}
+  .note.is-ok{border-left-color:var(--ok);background:var(--ok-soft);color:#14523d}
+
+  /* ---------- 班次条 ---------- */
+  .shiftbar{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    background:var(--accent);color:#fff;border-radius:var(--radius-lg);
+    padding:14px var(--sp-4);margin-top:var(--sp-3);
+  }
+  .shiftbar .big{font-size:19px;font-weight:700;letter-spacing:.02em}
+  .shiftbar .small{font-size:12.5px;opacity:.8}
+  .shiftbar .spacer{flex:1}
+  .shiftbar .clock{font-family:var(--mono);font-size:13px;opacity:.85}
+
+  /* ---------- 上一班交接 ---------- */
+  .prev{border-color:#b9cfe2;box-shadow:0 1px 3px rgba(31,78,121,.08)}
+  .prev .card-hd{background:var(--accent-soft);border-bottom-color:#c9dceb}
+  .prev .card-hd h2{color:var(--accent)}
+  .prev-body{
+    font-size:15px;line-height:1.75;white-space:pre-wrap;word-break:break-word;
+    background:#fbfcfd;border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px;margin-bottom:var(--sp-3);
+  }
+  .prev-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2);margin-bottom:var(--sp-3)}
+  .prev-meta b{color:var(--ink);font-weight:650}
+  .prev-empty .card-hd{background:var(--warn-soft);border-bottom-color:#eed9bd}
+  .prev-empty .card-hd h2{color:var(--warn)}
+
+  .stamp{
+    display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:650;
+    padding:3px 10px;border-radius:20px;
+  }
+  .stamp.ok{background:var(--ok-soft);color:var(--ok)}
+  .stamp.wait{background:var(--warn-soft);color:var(--warn)}
+
+  /* ---------- 表格 ---------- */
+  .tb{width:100%;border-collapse:collapse;font-size:13px}
+  .tb th,.tb td{border-bottom:1px solid var(--line);padding:9px 7px;text-align:left;vertical-align:top}
+  .tb th{font-weight:600;color:var(--ink-3);font-size:12px;background:#f7f9fb;white-space:nowrap}
+  .tb td.em{font-size:12.5px;color:var(--ink-3);white-space:nowrap}
+  .tb td.tx{white-space:pre-wrap;word-break:break-word;min-width:150px;line-height:1.55}
+  .tb .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11.5px;line-height:1.7;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+  .tb .mini{border:1px solid var(--line);background:#fff;color:var(--accent);border-radius:6px;padding:4px 9px;font-size:12.5px;font-family:inherit;cursor:pointer;margin-right:5px;margin-bottom:2px;white-space:nowrap}
+  .tb .mini:active{background:#eef4fa}
+  .tbbox{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  /* ---------- 登录 ---------- */
+  .auth{position:fixed;inset:0;background:var(--canvas);z-index:100;display:none;overflow:auto}
+  .auth.is-on{display:block}
+  .auth-card{max-width:400px;margin:8vh auto 40px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--sp-5);box-shadow:0 2px 12px rgba(18,33,46,.06)}
+  .auth-card h2{font-size:19px;margin-bottom:4px}
+  .auth-card p.sub{margin:0 0 var(--sp-5);font-size:13px;color:var(--ink-3)}
+  .auth-card .fld{display:block;margin-bottom:var(--sp-4)}
+  .auth-card .fld span{display:block;font-size:12.5px;color:var(--ink-2);margin-bottom:6px}
+  .auth-msg{font-size:13px;color:var(--bad);min-height:20px;margin:var(--sp-2) 0 0}
+  .auth-msg.is-ok{color:var(--ok)}
+  .auth-tip{font-size:12px;color:var(--ink-3);margin:var(--sp-4) 0 0;line-height:1.7}
+
+  /* ---------- toast ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:38px;transform:translateX(-50%) translateY(12px);
+    background:rgba(18,33,46,.93);color:#fff;font-size:14px;padding:10px 18px;border-radius:22px;
+    max-width:82vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:200;
+  }
+  #toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:520px){
+    .topbar h1{font-size:15.5px}
+    .topbar .sub{display:none}
+    .shiftbar{padding:12px}
+    .shiftbar .big{font-size:17px}
+    .card-bd{padding:var(--sp-3)}
+    .auth-card{margin-top:4vh;padding:var(--sp-4)}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 登录 ============ -->
+<div class="auth" id="authBox">
+  <div class="auth-card">
+    <h2>验收班交接班记录</h2>
+    <p class="sub">沙钢永兴特钢 · 技术质量处验收班</p>
+    <label class="fld"><span>邮箱</span><input type="email" id="aEmail" autocomplete="username" inputmode="email" placeholder="与异常填报系统同一账号"></label>
+    <label class="fld"><span>密码</span><input type="password" id="aPwd" autocomplete="current-password"></label>
+    <button class="btn btn-primary btn-block" type="button" id="btnLogin">登录</button>
+    <p class="auth-msg" id="authMsg"></p>
+    <p class="auth-tip">用「异常信息填报系统」的账号直接登录，不用重新注册。全班共用一份交接台账：谁交的班、交给谁、交了什么，登录后都能看到。</p>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="wrap">
+    <h1>验收班交接班</h1>
+    <span class="sub">技术质量处</span>
+    <span class="spacer"></span>
+    <span class="who">
+      <b id="whoName">—</b>
+      <button class="lnk" type="button" id="btnLogout">退出</button>
+    </span>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="功能切换">
+  <div class="wrap" role="tablist">
+    <button role="tab" id="tabbtn-home" aria-controls="panel-home" aria-selected="true">本班</button>
+    <button role="tab" id="tabbtn-ledger" aria-controls="panel-ledger" aria-selected="false">交接台账</button>
+    <button role="tab" id="tabbtn-check" aria-controls="panel-check" aria-selected="false">检查台账</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- ============ 本班 ============ -->
+  <section class="panel is-on" id="panel-home" role="tabpanel" aria-labelledby="tabbtn-home">
+
+    <div class="shiftbar" id="shiftBar">
+      <div>
+        <div class="big" id="sbTitle">—</div>
+        <div class="small" id="sbRange">—</div>
+      </div>
+      <span class="spacer"></span>
+      <span class="clock" id="sbClock"></span>
+    </div>
+
+    <div id="prevBox"></div>
+
+    <div class="card">
+      <div class="card-hd"><h2>本班交接填报</h2><span class="hint" id="curHint"></span></div>
+      <div class="card-bd">
+        <p class="note is-warn" id="setupBar" style="display:none">
+          <b>云端交接表还没建</b>，现在填了存不进去。
+          <button class="btn btn-sm" type="button" id="btnSetup" style="margin-left:8px">复制建表语句</button>
+        </p>
+        <p class="note" id="fillTip">下班前把本班情况写清楚：设备运行、料场和卸车、待处理事项、异常及处理进度、下一班要注意什么。<b>提交之后，下一班的人登录就能看到。</b></p>
+
+        <div class="row">
+          <label class="fld"><span>班次日期 <b class="req">*</b></span><input type="date" id="sfDate"></label>
+          <label class="fld"><span>班次 <b class="req">*</b></span>
+            <select id="sfType">
+              <option value="白班">白班 08:00—17:30</option>
+              <option value="值班">值班 17:30—次日08:00</option>
+            </select>
+          </label>
+          <label class="fld"><span>交接时间</span><input type="time" id="sfTime"></label>
+        </div>
+
+        <label class="fld" style="margin-bottom:12px">
+          <span>交接班记事 <b class="req">*</b></span>
+          <textarea id="sfContent" rows="6" placeholder="例：本班设备运行正常。2号取样机皮带跑偏已调整。料场东侧待卸车3辆，明早8点前卸完。3号车废钢有混掺，已拍照留证待处理。"></textarea>
+        </label>
+
+        <div class="row" style="margin-bottom:10px">
+          <label class="fld"><span>交接人（我） <b class="req">*</b></span><input type="text" id="sfFrom" list="nameList" autocomplete="off"></label>
+          <label class="fld"><span>接班人（下一班） <b class="req">*</b></span><input type="text" id="sfTo" list="nameList" autocomplete="off" placeholder="下一班谁值班"></label>
+        </div>
+        <datalist id="nameList"></datalist>
+
+        <div class="actions">
+          <button class="btn btn-primary" type="button" id="btnSave">提交本班交接</button>
+          <button class="btn" type="button" id="btnReset">清空重填</button>
+          <span class="spacer"></span>
+          <span class="hint" id="editHint" style="font-size:12px;color:var(--ink-3)"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>最近三天</h2><span class="hint">有没有断档一眼看出来</span></div>
+      <div class="card-bd"><div id="recentBox"></div></div>
+    </div>
+
+  </section>
+
+  <!-- ============ 交接台账 ============ -->
+  <section class="panel" id="panel-ledger" role="tabpanel" aria-labelledby="tabbtn-ledger">
+    <div class="card">
+      <div class="card-hd"><h2>交接台账</h2><span class="hint" id="ledgerCount"></span></div>
+      <div class="card-bd">
+        <div class="row">
+          <label class="fld"><span>起始日期</span><input type="date" id="lgFrom"></label>
+          <label class="fld"><span>截止日期</span><input type="date" id="lgTo"></label>
+          <div class="actions" style="flex:0 0 auto;padding-bottom:2px">
+            <button class="btn btn-sm" type="button" id="btnQuery">查询</button>
+            <button class="btn btn-sm" type="button" id="btnXls">导出 Excel</button>
+          </div>
+        </div>
+        <div class="tbbox" id="ledgerBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 检查台账 ============ -->
+  <section class="panel" id="panel-check" role="tabpanel" aria-labelledby="tabbtn-check">
+    <div class="card">
+      <div class="card-hd"><h2>交接检查台账</h2><span class="hint" id="checkCount"></span></div>
+      <div class="card-bd">
+        <div class="actions" style="margin-bottom:12px">
+          <button class="btn btn-primary" type="button" id="btnCheck">检查最近 7 天</button>
+          <button class="btn" type="button" id="btnCheckXls">导出 Excel</button>
+        </div>
+        <p class="note">查七项：<b>漏交接、未确认接班、签名缺失、自交自接</b>（严重）；<b>内容过简、交接时间异常、交接链条断裂</b>（提示）。<br>链条断裂 = 白班接班人 ≠ 当晚值班交接人，或值班接班人 ≠ 次日白班交接人。这条只有系统查得出来，翻本子看不出来。</p>
+        <div class="tbbox" id="checkBox"><p class="note">点上面「检查最近 7 天」跑一次。</p></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CLOUD_BASE = "https://gniwmbfpntgqguubxwwj.supabase.co";
+  var CLOUD_KEY = "sb_publishable_a5C8NQ3_cnk5PPvU7P25Uw_IoCVsxUf";
+  var T_HANDOVER = "shift_handovers";
+  var T_CHECK = "shift_checks";
+  var TK_A = "sh_tk_a_v1";
+  var TK_R = "sh_tk_r_v1";
+  var TK_WHO = "sh_who_v1";
+
+  var cloud = { token: "", refresh: "", user: null, profile: null, busy: false };
+  var cache = [];
+  var checkCache = [];
+  var loading = false;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  var toastTimer = null;
+  function toast(t) {
+    var el = $("toast");
+    el.textContent = t;
+    el.classList.add("is-on");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("is-on"); }, 2400);
+  }
+  function lsGet(k, d) {
+    try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; }
+  }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  /* ---------- 时间 ---------- */
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function ds(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayStr() { return ds(new Date()); }
+  function mmdd(s) { return String(s || "").slice(5); }
+
+  function curShift(now) {
+    now = now || new Date();
+    var m = now.getHours() * 60 + now.getMinutes();
+    if (m >= 480 && m < 1050) return { date: ds(now), type: "白班" };
+    if (m >= 1050) return { date: ds(now), type: "值班" };
+    var y = new Date(now.getTime() - 86400000);
+    return { date: ds(y), type: "值班" };
+  }
+
+  function prevShiftOf(cur) {
+    if (cur.type === "值班") return { date: cur.date, type: "白班" };
+    var p = cur.date.split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    d.setDate(d.getDate() - 1);
+    return { date: ds(d), type: "值班" };
+  }
+
+  function shiftEndAt(dateStr, type) {
+    var p = String(dateStr || "").split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
+    if (type === "白班") { d.setHours(17, 30, 0, 0); }
+    else { d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); }
+    return d;
+  }
+
+  function shiftStartAt(dateStr, type) {
+    var p = String(dateStr || "").split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
+    if (type === "白班") { d.setHours(8, 0, 0, 0); }
+    else { d.setHours(17, 30, 0, 0); }
+    return d;
+  }
+
+  function shiftRangeText(type) {
+    return type === "白班" ? "08:00 — 17:30" : "17:30 — 次日 08:00";
+  }
+
+  function nextDayStr(dateStr) {
+    var p = String(dateStr || "").split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    d.setDate(d.getDate() + 1);
+    return ds(d);
+  }
+
+  /* ---------- 请求 ---------- */
+  function api(path, opt) {
+    opt = opt || {};
+    var headers = { "apikey": CLOUD_KEY, "Content-Type": "application/json" };
+    if (cloud.token) headers["Authorization"] = "Bearer " + cloud.token;
+    if (opt.prefer) headers["Prefer"] = opt.prefer;
+    var init = { method: opt.method || "GET", headers: headers };
+    if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
+    var ctl = null, timer = null;
+    try {
+      if (typeof AbortController === "function") {
+        ctl = new AbortController();
+        init.signal = ctl.signal;
+        timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, opt.timeout || 20000);
+      }
+    } catch (e) { ctl = null; }
+    function done() { if (timer) { clearTimeout(timer); timer = null; } }
+    return fetch(CLOUD_BASE + path, init).then(function (r) {
+      done();
+      return r.text().then(function (txt) {
+        var data = null;
+        if (txt) { try { data = JSON.parse(txt); } catch (e) { data = txt; } }
+        if (!r.ok) {
+          var m = (data && (data.message || data.error_description || data.msg || data.error)) || ("HTTP " + r.status);
+          var err = new Error(String(m));
+          err.status = r.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      });
+    }).catch(function (e) {
+      done();
+      if (e && (e.name === "AbortError" || e.code === 20)) {
+        var te = new Error("网络超时"); te.timeout = true; throw te;
+      }
+      if (e && e.name === "TypeError" && !e.status) {
+        var ne = new Error("网络不通"); ne.network = true; throw ne;
+      }
+      throw e;
+    });
+  }
+
+  function friendlyErr(e) {
+    if (!e) return "未知错误";
+    if (e.timeout) return "网络超时，检查一下网";
+    if (e.network) return "网络不通，检查一下网";
+    var msg = String(e.message || "");
+    if (/PGRST205|42P01|Could not find the table|does not exist/i.test(msg)) {
+      return "云端还没建表，点上面的「复制建表语句」去 Supabase 跑一下";
+    }
+    if (/Invalid login credentials/i.test(msg)) return "邮箱或密码不正确";
+    if (e.status === 401) return "登录已过期，重新登录一下";
+    if (e.status === 403) return "没有权限";
+    return msg || ("HTTP " + e.status);
+  }
+
+  function withRefresh(fn) {
+    return fn().catch(function (e) {
+      if (e && e.status === 401 && cloud.refresh) {
+        return doRefresh().then(fn);
+      }
+      throw e;
+    });
+  }
+
+  /* ---------- 认证 ---------- */
+  function doRefresh() {
+    if (!cloud.refresh) return Promise.reject(new Error("会话已过期"));
+    return api("/auth/v1/token?grant_type=refresh_token", {
+      method: "POST", body: { refresh_token: cloud.refresh }
+    }).then(function (d) {
+      cloud.token = d.access_token;
+      cloud.refresh = d.refresh_token || cloud.refresh;
+      cloud.user = d.user || cloud.user;
+      lsSet(TK_A, cloud.token); lsSet(TK_R, cloud.refresh);
+      return loadProfile();
+    });
+  }
+
+  function authLogin(email, pwd) {
+    return api("/auth/v1/token?grant_type=password", {
+      method: "POST", body: { email: email, password: pwd }
+    }).then(function (d) {
+      cloud.token = d.access_token;
+      cloud.refresh = d.refresh_token || "";
+      cloud.user = d.user;
+      lsSet(TK_A, cloud.token); lsSet(TK_R, cloud.refresh);
+      return loadProfile();
+    });
+  }
+
+  function loadProfile() {
+    var uid = cloud.user && cloud.user.id;
+    if (!uid) return Promise.reject(new Error("用户信息缺失"));
+    return api("/rest/v1/users?select=id,email,name,role,approved&id=eq." + encodeURIComponent(uid))
+      .then(function (rows) {
+        if (rows && rows.length) {
+          cloud.profile = rows[0];
+        } else {
+          var meta = cloud.user.user_metadata || {};
+          cloud.profile = {
+            id: uid, email: cloud.user.email || "",
+            name: meta.name || (cloud.user.email || "").split("@")[0],
+            role: "user", approved: true
+          };
+        }
+        if (cloud.profile.approved === false) {
+          throw new Error("账号还没审批，找管理员通过一下");
+        }
+        lsSet(TK_WHO, JSON.stringify({ user: cloud.user, profile: cloud.profile }));
+        return cloud.profile;
+      });
+  }
+
+  function myName() {
+    return (cloud.profile && cloud.profile.name) || "";
+  }
+
+  function showAuth(msg) {
+    $("authBox").classList.add("is-on");
+    $("authMsg").textContent = msg || "";
+    $("authMsg").className = "auth-msg";
+  }
+  function hideAuth() { $("authBox").classList.remove("is-on"); }
+
+  function doLogin() {
+    var em = String($("aEmail").value || "").trim();
+    var pw = String($("aPwd").value || "");
+    var m = $("authMsg");
+    if (!em || !pw) { m.className = "auth-msg"; m.textContent = "请填写邮箱和密码"; return; }
+    m.className = "auth-msg"; m.textContent = "登录中…";
+    $("btnLogin").disabled = true;
+    authLogin(em, pw).then(function () {
+      m.className = "auth-msg is-ok"; m.textContent = "登录成功";
+      hideAuth();
+      enterApp();
+    }).catch(function (e) {
+      m.className = "auth-msg";
+      m.textContent = "登录失败：" + friendlyErr(e);
+    }).then(function () { $("btnLogin").disabled = false; });
+  }
+
+  function doLogout() {
+    cloud.token = ""; cloud.refresh = ""; cloud.user = null; cloud.profile = null;
+    lsSet(TK_A, ""); lsSet(TK_R, ""); lsSet(TK_WHO, "");
+    $("whoName").textContent = "—";
+    cache = []; checkCache = [];
+    showAuth("");
+    toast("已退出");
+  }
+
+  function enterApp() {
+    $("whoName").textContent = myName() || "—";
+    var c = curShift();
+    if (!$("sfDate").value) {
+      $("sfDate").value = c.date;
+      $("sfType").value = c.type;
+      var n = new Date();
+      $("sfTime").value = pad(n.getHours()) + ":" + pad(n.getMinutes());
+    }
+    if (!$("lgFrom").value) {
+      var t = new Date(); t.setDate(t.getDate() - 13);
+      $("lgFrom").value = ds(t);
+      $("lgTo").value = ds(new Date());
+    }
+    refreshAll();
+  }
+
+  function boot() {
+    cloud.token = lsGet(TK_A, "");
+    cloud.refresh = lsGet(TK_R, "");
+    var who = null;
+    try { who = JSON.parse(lsGet(TK_WHO, "null")); } catch (e) { who = null; }
+    if (who) { cloud.user = who.user || null; cloud.profile = who.profile || null; }
+    if (!cloud.token && !cloud.refresh) { showAuth(""); return; }
+    var restore = cloud.token
+      ? loadProfile().catch(function (e) {
+          if (e && e.status === 401 && cloud.refresh) return doRefresh();
+          throw e;
+        })
+      : doRefresh();
+    restore.then(function () {
+      hideAuth();
+      enterApp();
+    }).catch(function () {
+      cloud.token = ""; cloud.refresh = ""; cloud.user = null; cloud.profile = null;
+      lsSet(TK_A, ""); lsSet(TK_R, ""); lsSet(TK_WHO, "");
+      showAuth("登录已过期，请重新登录");
+    });
+  }
+
+  /* ---------- 数据 ---------- */
+  function fromRow(r) {
+    return {
+      id: r.id,
+      date: r.shift_date || "",
+      type: r.shift_type || "",
+      content: r.content || "",
+      from: r.handover_person || "",
+      to: r.receiver_person || "",
+      time: r.handover_time || "",
+      receiveAt: r.receive_at || "",
+      receiveBy: r.receive_by || "",
+      createdBy: r.created_by || "",
+      at: r.created_at || ""
+    };
+  }
+
+  function keyOf(dateStr, type) { return String(dateStr) + "|" + String(type); }
+
+  function apiList() {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?select=*&order=shift_date.desc,shift_type.desc&limit=3000");
+    });
+  }
+
+  function apiSave(rec) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?on_conflict=shift_date,shift_type", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=minimal",
+        body: [{
+          id: rec.id,
+          user_id: (cloud.user && cloud.user.id) || null,
+          shift_date: rec.date,
+          shift_type: rec.type,
+          content: rec.content,
+          handover_person: rec.from,
+          receiver_person: rec.to,
+          handover_time: rec.time,
+          created_by: rec.createdBy
+        }]
+      });
+    });
+  }
+
+  function apiReceive(id, who) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?id=eq." + encodeURIComponent(id), {
+        method: "PATCH",
+        prefer: "return=minimal",
+        body: { receive_at: new Date().toISOString(), receive_by: who }
+      });
+    });
+  }
+
+  function apiDel(id) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+    });
+  }
+
+  function apiCheckList() {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_CHECK + "?select=*&order=shift_date.desc,shift_type.desc&limit=3000");
+    });
+  }
+
+  function apiCheckSave(rows) {
+    if (!rows || !rows.length) return Promise.resolve(null);
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_CHECK + "?on_conflict=shift_date,shift_type,item", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=minimal",
+        body: rows
+      });
+    });
+  }
+
+  function apiCheckPatch(id, patch) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_CHECK + "?id=eq." + encodeURIComponent(id), {
+        method: "PATCH", prefer: "return=minimal", body: patch
+      });
+    });
+  }
+
+  function isNoTable(e) {
+    var code = e && e.data && (e.data.code || e.data.error_code);
+    var msg = String((e && e.message) || "");
+    return code === "PGRST205" || code === "42P01" ||
+      /shift_handovers|shift_checks|Could not find the table|relation .* does not exist/i.test(msg);
+  }
+
+  /* ---------- 建表语句 ---------- */
+  var SETUP_SQL = [
+    "create table if not exists shift_handovers(",
+    "  id text primary key,",
+    "  user_id uuid references users(id) on delete set null,",
+    "  shift_date date not null,",
+    "  shift_type text not null,",
+    "  content text,",
+    "  handover_person text,",
+    "  receiver_person text,",
+    "  handover_time text,",
+    "  receive_at timestamptz,",
+    "  receive_by text,",
+    "  created_by text,",
+    "  updated_at timestamptz default now(),",
+    "  created_at timestamptz default now()",
+    ");",
+    "create unique index if not exists shift_handovers_uk on shift_handovers(shift_date, shift_type);",
+    "alter table shift_handovers enable row level security;",
+    "drop policy if exists shift_handovers_r on shift_handovers;",
+    "drop policy if exists shift_handovers_w on shift_handovers;",
+    "drop policy if exists shift_handovers_u on shift_handovers;",
+    "drop policy if exists shift_handovers_d on shift_handovers;",
+    "create policy shift_handovers_r on shift_handovers for select using(auth.uid() is not null);",
+    "create policy shift_handovers_w on shift_handovers for insert with check(auth.uid() is not null);",
+    "create policy shift_handovers_u on shift_handovers for update using(auth.uid() is not null) with check(auth.uid() is not null);",
+    "create policy shift_handovers_d on shift_handovers for delete using(auth.uid() in(select id from users where role='admin' and approved=true));",
+    "create table if not exists shift_checks(",
+    "  id text primary key,",
+    "  user_id uuid references users(id) on delete set null,",
+    "  check_date date not null,",
+    "  shift_date date not null,",
+    "  shift_type text not null,",
+    "  check_type text,",
+    "  item text not null,",
+    "  level text,",
+    "  issue text,",
+    "  rectify_status text,",
+    "  rectify_note text,",
+    "  checker text,",
+    "  created_by text,",
+    "  updated_at timestamptz default now(),",
+    "  created_at timestamptz default now()",
+    ");",
+    "create unique index if not exists shift_checks_uk on shift_checks(shift_date, shift_type, item);",
+    "alter table shift_checks enable row level security;",
+    "drop policy if exists shift_checks_r on shift_checks;",
+    "drop policy if exists shift_checks_w on shift_checks;",
+    "drop policy if exists shift_checks_u on shift_checks;",
+    "drop policy if exists shift_checks_d on shift_checks;",
+    "create policy shift_checks_r on shift_checks for select using(auth.uid() is not null);",
+    "create policy shift_checks_w on shift_checks for insert with check(auth.uid() is not null);",
+    "create policy shift_checks_u on shift_checks for update using(auth.uid() is not null) with check(auth.uid() is not null);",
+    "create policy shift_checks_d on shift_checks for delete using(auth.uid() in(select id from users where role='admin' and approved=true));",
+    "create or replace function shift_fetch(p_key text, p_days int default 7)",
+    "returns jsonb language plpgsql security definer set search_path = public",
+    "as $$",
+    "declare v jsonb;",
+    "begin",
+    "  if p_key is distinct from 'shift_2026_gxys' then raise exception 'forbidden'; end if;",
+    "  select coalesce(jsonb_agg(to_jsonb(t) order by t.shift_date, t.shift_type), '[]'::jsonb) into v",
+    "  from (select shift_date::text as shift_date, shift_type, content, handover_person, receiver_person,",
+    "               handover_time, receive_at::text as receive_at, receive_by, created_by",
+    "        from shift_handovers where shift_date >= current_date - p_days) t;",
+    "  return v;",
+    "end $$;",
+    "grant execute on function shift_fetch(text, int) to anon, authenticated;"
+  ].join("\n");
+
+  function copySql() {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = SETUP_SQL;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(ok ? "已复制，去 Supabase SQL Editor 粘贴执行" : "复制失败，请手动选中");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(SETUP_SQL).then(function () {
+        toast("已复制，去 Supabase SQL Editor 粘贴执行");
+      }).catch(fallback);
+    } else { fallback(); }
+  }
+
+  /* ---------- 渲染：班次条 ---------- */
+  function paintShiftBar() {
+    var c = curShift();
+    $("sbTitle").textContent = c.date + " " + c.type;
+    $("sbRange").textContent = shiftRangeText(c.type);
+    var n = new Date();
+    $("sbClock").textContent = pad(n.getHours()) + ":" + pad(n.getMinutes());
+    $("curHint").textContent = "现在属于这一班";
+  }
+
+  /* ---------- 渲染：上一班 ---------- */
+  function paintPrev() {
+    var box = $("prevBox");
+    var c = curShift();
+    var p = prevShiftOf(c);
+    var rec = null;
+    for (var i = 0; i < cache.length; i++) {
+      if (cache[i].date === p.date && cache[i].type === p.type) { rec = cache[i]; break; }
+    }
+
+    if (!rec) {
+      box.innerHTML =
+        "<div class='card prev prev-empty'>" +
+        "<div class='card-hd'><h2>上一班交给你</h2><span class='spacer'></span><span class='hint'>" + esc(p.date + " " + p.type) + "</span></div>" +
+        "<div class='card-bd'><p class='note is-warn' style='margin:0'><b>上一班还没交班。</b><br>" +
+        esc(p.date + " " + p.type) + " 这一班还没有提交交接记录。接班前先问一句，别闷头就干。</p></div>" +
+        "</div>";
+      return;
+    }
+
+    var received = !!rec.receiveAt;
+    var stamp = received
+      ? "<span class='stamp ok'>✓ 已接班 · " + esc(rec.receiveBy || "") + " · " + esc(fmtAt(rec.receiveAt)) + "</span>"
+      : "<span class='stamp wait'>待接班确认</span>";
+
+    box.innerHTML =
+      "<div class='card prev'>" +
+      "<div class='card-hd'><h2>上一班交给你</h2><span class='spacer'></span><span class='hint'>" + esc(p.date + " " + p.type) + "</span></div>" +
+      "<div class='card-bd'>" +
+      "<div class='prev-body'>" + esc(rec.content) + "</div>" +
+      "<div class='prev-meta'>" +
+      "<span>交接人 <b>" + esc(rec.from || "—") + "</b></span>" +
+      "<span>接班人 <b>" + esc(rec.to || "—") + "</b></span>" +
+      "<span>交接时间 <b>" + esc(rec.time || "—") + "</b></span>" +
+      "</div>" +
+      "<div class='actions'>" + stamp +
+      (received ? "" : "<span class='spacer'></span><button class='btn btn-ok btn-sm' type='button' id='btnReceive'>我已接班</button>") +
+      "</div>" +
+      "</div></div>";
+
+    if (!received) {
+      var b = $("btnReceive");
+      if (b) b.addEventListener("click", function () { doReceive(rec); });
+    }
+  }
+
+  function fmtAt(s) {
+    var t = String(s || "").replace("T", " ");
+    if (t.length >= 16) return t.slice(5, 16);
+    return t;
+  }
+
+  function doReceive(rec) {
+    var me = myName();
+    if (!me) { toast("读取不到你的名字，重新登录一下"); return; }
+    if (rec.to && rec.to !== me) {
+      if (!confirm("这条交接写的接班人是「" + rec.to + "」，你是「" + me + "」。确认由你代接？")) return;
+    }
+    var btn = $("btnReceive");
+    if (btn) btn.disabled = true;
+    apiReceive(rec.id, me).then(function () {
+      toast("已确认接班");
+      return refreshAll();
+    }).catch(function (e) {
+      if (btn) btn.disabled = false;
+      toast("确认失败：" + friendlyErr(e));
+    });
+  }
+
+  /* ---------- 渲染：最近三天 ---------- */
+  function paintRecent() {
+    var box = $("recentBox");
+    var now = new Date();
+    var rows = [];
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    for (var i = 0; i < 3; i++) {
+      var d = new Date(today.getTime() - i * 86400000);
+      var dstr = ds(d);
+      ["白班", "值班"].forEach(function (t) {
+        var rec = null;
+        for (var k = 0; k < cache.length; k++) {
+          if (cache[k].date === dstr && cache[k].type === t) { rec = cache[k]; break; }
+        }
+        var end = shiftEndAt(dstr, t);
+        var overdue = now.getTime() > end.getTime() + 2 * 3600000;
+        var st, cls;
+        if (rec) {
+          if (rec.receiveAt) { st = "已交已接"; cls = "ok"; }
+          else { st = "已交，未确认接班"; cls = "wait"; }
+        } else if (overdue) { st = "缺记录"; cls = "bad"; }
+        else { st = "未到交班时间"; cls = "idle"; }
+        rows.push({ date: dstr, type: t, rec: rec, st: st, cls: cls });
+      });
+    }
+    var h = "<table class='tb'><tr><th>班次</th><th>状态</th><th>交接人 → 接班人</th></tr>";
+    for (var r = 0; r < rows.length; r++) {
+      var x = rows[r];
+      var color = x.cls === "ok" ? "var(--ok)" : (x.cls === "bad" ? "var(--bad)" : (x.cls === "wait" ? "var(--warn)" : "var(--ink-3)"));
+      h += "<tr>";
+      h += "<td class='em'>" + esc(mmdd(x.date)) + " " + esc(x.type) + "</td>";
+      h += "<td style='color:" + color + ";font-weight:600;white-space:nowrap'>" + esc(x.st) + "</td>";
+      h += "<td class='em'>" + (x.rec ? esc(x.rec.from || "—") + " → " + esc(x.rec.to || "—") : "—") + "</td>";
+      h += "</tr>";
+    }
+    h += "</table>";
+    box.innerHTML = h;
+  }
+
+  /* ---------- 渲染：台账 ---------- */
+  function filtered() {
+    var from = $("lgFrom").value || "";
+    var to = $("lgTo").value || "";
+    return cache.filter(function (r) {
+      if (from && r.date < from) return false;
+      if (to && r.date > to) return false;
+      return true;
+    });
+  }
+
+  function paintLedger() {
+    var box = $("ledgerBox");
+    var list = filtered();
+    $("ledgerCount").textContent = list.length ? "共 " + list.length + " 条" : "";
+    if (!list.length) {
+      box.innerHTML = "<p class='note'>这个日期段还没有交接记录。</p>";
+      return;
+    }
+    var h = "<table class='tb'><tr><th>班次</th><th>交接班记事</th><th>交接人</th><th>接班人</th><th>交接时间</th><th>接班确认</th><th></th></tr>";
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      h += "<tr>";
+      h += "<td class='em'>" + esc(mmdd(r.date)) + "<br>" + esc(r.type) + "</td>";
+      h += "<td class='tx'>" + esc(r.content || "") + "</td>";
+      h += "<td class='em'>" + esc(r.from || "—") + "</td>";
+      h += "<td class='em'>" + esc(r.to || "—") + "</td>";
+      h += "<td class='em'>" + esc(r.time || "—") + "</td>";
+      h += "<td class='em'>" + (r.receiveAt ? "✓ " + esc(r.receiveBy || "") : "<span style='color:var(--warn)'>待确认</span>") + "</td>";
+      h += "<td><button class='mini' type='button' data-edit='" + esc(r.id) + "'>修改</button>" +
+           "<button class='mini' type='button' data-del='" + esc(r.id) + "'>删除</button></td>";
+      h += "</tr>";
+    }
+    h += "</table>";
+    box.innerHTML = h;
+  }
+
+  /* ---------- 渲染：检查台账 ---------- */
+  function paintChecks() {
+    var box = $("checkBox");
+    var list = checkCache.slice();
+    var pend = 0;
+    for (var q = 0; q < list.length; q++) {
+      if ((list[q].rectify_status || "待整改") === "待整改") pend++;
+    }
+    $("checkCount").textContent = list.length ? "共 " + list.length + " 条，待整改 " + pend + " 条" : "";
+    if (!list.length) {
+      box.innerHTML = "<p class='note'>还没有检查记录。点上面「检查最近 7 天」跑一次。</p>";
+      return;
+    }
+    var h = "<table class='tb'><tr><th>班次</th><th>检查项</th><th>等级</th><th>问题描述</th><th>整改</th><th></th></tr>";
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      var st = c.rectify_status || "待整改";
+      var lvColor = c.level === "严重" ? "var(--bad)" : "var(--warn)";
+      h += "<tr>";
+      h += "<td class='em'>" + esc(mmdd(c.shift_date)) + "<br>" + esc(c.shift_type) + "</td>";
+      h += "<td><b style='font-size:12.5px'>" + esc(c.item) + "</b></td>";
+      h += "<td class='em' style='color:" + lvColor + ";font-weight:600'>" + esc(c.level || "提示") + "</td>";
+      h += "<td class='tx'>" + esc(c.issue || "") + "</td>";
+      h += "<td class='em'>" + esc(st) +
+        (c.rectify_note ? "<br><span style='color:var(--ink-3)'>" + esc(c.rectify_note) + "</span>" : "") + "</td>";
+      h += "<td>";
+      if (st !== "已整改") h += "<button class='mini' type='button' data-fix='" + esc(c.id) + "'>已整改</button>";
+      if (st !== "无需整改") h += "<button class='mini' type='button' data-skip='" + esc(c.id) + "'>无需</button>";
+      h += "</td>";
+      h += "</tr>";
+    }
+    h += "</table>";
+    box.innerHTML = h;
+  }
+
+  /* ---------- 名称下拉 ---------- */
+  function paintNames() {
+    var box = $("nameList");
+    var seen = {}, names = [];
+    var me = myName();
+    if (me) { seen[me] = 1; names.push(me); }
+    for (var i = 0; i < cache.length; i++) {
+      var pair = [cache[i].from, cache[i].to];
+      for (var j = 0; j < pair.length; j++) {
+        var n = String(pair[j] || "").trim();
+        if (n && !seen[n]) { seen[n] = 1; names.push(n); }
+      }
+    }
+    box.innerHTML = names.map(function (n) { return "<option value='" + esc(n) + "'></option>"; }).join("");
+  }
+
+  /* ---------- 填表联动 ---------- */
+  function syncForm() {
+    var d = $("sfDate").value, t = $("sfType").value;
+    var hit = null;
+    for (var i = 0; i < cache.length; i++) {
+      if (cache[i].date === d && cache[i].type === t) { hit = cache[i]; break; }
+    }
+    var hint = $("editHint");
+    if (hit) {
+      hint.textContent = "本班已填报，改完重新提交会覆盖";
+      $("sfContent").value = hit.content;
+      $("sfFrom").value = hit.from || myName();
+      $("sfTo").value = hit.to;
+      $("sfTime").value = hit.time || $("sfTime").value;
+    } else {
+      hint.textContent = "本班还没填报";
+      if (!$("sfFrom").value) $("sfFrom").value = myName();
+    }
+  }
+
+  /* ---------- 提交 ---------- */
+  function doSave() {
+    var dateStr = String($("sfDate").value || "").trim();
+    var type = String($("sfType").value || "").trim();
+    var content = String($("sfContent").value || "").trim();
+    var from = String($("sfFrom").value || "").trim();
+    var to = String($("sfTo").value || "").trim();
+    var time = String($("sfTime").value || "").trim();
+
+    if (!dateStr) { toast("先选班次日期"); return; }
+    if (!type) { toast("先选班次"); return; }
+    if (!content) { toast("交接班记事不能空"); $("sfContent").focus(); return; }
+    if (!from) { toast("填交接人"); $("sfFrom").focus(); return; }
+    if (!to) { toast("填接班人，下一班谁值班"); $("sfTo").focus(); return; }
+    if (from === to) { toast("交接人和接班人不能是同一个人"); $("sfTo").focus(); return; }
+
+    var old = null;
+    for (var i = 0; i < cache.length; i++) {
+      if (cache[i].date === dateStr && cache[i].type === type) { old = cache[i]; break; }
+    }
+    if (old && !confirm("「" + dateStr + " " + type + "」已经填过了，要覆盖吗？")) return;
+
+    var now = new Date();
+    var rec = {
+      id: old ? old.id : "sh" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      date: dateStr, type: type, content: content, from: from, to: to,
+      time: time || (pad(now.getHours()) + ":" + pad(now.getMinutes())),
+      createdBy: myName()
+    };
+
+    var btn = $("btnSave");
+    btn.disabled = true;
+    apiSave(rec).then(function () {
+      btn.disabled = false;
+      toast("已提交 " + mmdd(dateStr) + " " + type + "，下一班登录就能看到");
+      $("sfContent").value = "";
+      return refreshAll();
+    }).catch(function (e) {
+      btn.disabled = false;
+      if (isNoTable(e)) $("setupBar").style.display = "";
+      toast("提交失败：" + friendlyErr(e));
+    });
+  }
+
+  function loadForEdit(id) {
+    var r = null;
+    for (var i = 0; i < cache.length; i++) if (cache[i].id === id) { r = cache[i]; break; }
+    if (!r) return;
+    $("sfDate").value = r.date;
+    $("sfType").value = r.type;
+    $("sfContent").value = r.content;
+    $("sfFrom").value = r.from;
+    $("sfTo").value = r.to;
+    $("sfTime").value = r.time || "";
+    $("editHint").textContent = "正在修改 " + r.date + " " + r.type;
+    switchTab("home");
+    toast("已载入，改完点「提交本班交接」");
+  }
+
+  function delRec(id) {
+    var r = null;
+    for (var i = 0; i < cache.length; i++) if (cache[i].id === id) { r = cache[i]; break; }
+    if (!r) return;
+    if (!confirm("删掉「" + r.date + " " + r.type + "」这条交接？删了就算漏交接。")) return;
+    apiDel(id).then(function () {
+      toast("已删除");
+      return refreshAll();
+    }).catch(function (e) { toast("删除失败：" + friendlyErr(e)); });
+  }
+
+  /* ---------- 检查 ---------- */
+  function expectedDays(days) {
+    var out = [];
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    for (var i = days - 1; i >= 0; i--) {
+      var d = new Date(t.getTime() - i * 86400000);
+      var s = ds(d);
+      out.push({ date: s, type: "白班" });
+      out.push({ date: s, type: "值班" });
+    }
+    return out;
+  }
+
+  function runCheck(days) {
+    var map = {};
+    for (var i = 0; i < cache.length; i++) map[keyOf(cache[i].date, cache[i].type)] = cache[i];
+    var exp = expectedDays(days);
+    var now = new Date();
+    var out = [];
+    function add(dateStr, type, item, level, issue) {
+      out.push({ date: dateStr, type: type, item: item, level: level, issue: issue });
+    }
+
+    for (var k = 0; k < exp.length; k++) {
+      var e = exp[k];
+      var rec = map[keyOf(e.date, e.type)];
+      var end = shiftEndAt(e.date, e.type);
+      var start = shiftStartAt(e.date, e.type);
+      var lateH = Math.floor((now.getTime() - end.getTime()) / 3600000);
+      var afterStartH = Math.floor((now.getTime() - start.getTime()) / 3600000);
+
+      if (!rec) {
+        if (lateH >= 2) add(e.date, e.type, "漏交接", "严重", "本班次没有交接记录，已超过应交时间 " + lateH + " 小时");
+        continue;
+      }
+
+      var plain = String(rec.content || "").replace(/\s/g, "");
+      if (plain.length < 10) add(e.date, e.type, "内容过简", "提示", "交接记事只有 " + plain.length + " 个字，交代不清");
+
+      if (!rec.from || !rec.to) {
+        add(e.date, e.type, "签名缺失", "严重", "交接人或接班人未填写");
+      } else if (rec.from === rec.to) {
+        add(e.date, e.type, "自交自接", "严重", "交接人和接班人是同一人（" + rec.from + "）");
+      }
+
+      if (!rec.receiveAt && afterStartH >= 2) {
+        add(e.date, e.type, "未确认接班", "严重",
+          "已接班 " + afterStartH + " 小时，接班人（" + (rec.to || "未填") + "）还没点「我已接班」");
+      }
+
+      var tm = String(rec.time || "");
+      if (/^\d{1,2}:\d{2}$/.test(tm)) {
+        var pp = tm.split(":");
+        var mins = Number(pp[0]) * 60 + Number(pp[1]);
+        if (e.type === "白班") {
+          if (mins < 1020 || mins > 1140) add(e.date, e.type, "交接时间异常", "提示", "白班交接时间 " + tm + "，正常应在 17:00—19:00");
+        } else {
+          if (mins >= 540 && mins <= 1020) add(e.date, e.type, "交接时间异常", "提示", "值班交接时间 " + tm + "，应在 17:30 之后或次日 09:00 之前");
+        }
+      }
+    }
+
+    for (var j = 0; j < exp.length; j++) {
+      var d0 = exp[j];
+      if (d0.type !== "白班") continue;
+      var dayRec = map[keyOf(d0.date, "白班")];
+      var nightRec = map[keyOf(d0.date, "值班")];
+      var nextRec = map[keyOf(nextDayStr(d0.date), "白班")];
+      if (dayRec && nightRec && dayRec.to && nightRec.from && dayRec.to !== nightRec.from) {
+        add(d0.date, "白班", "交接链条断裂", "提示",
+          "白班接班人「" + dayRec.to + "」与当晚值班交接人「" + nightRec.from + "」对不上，中间可能漏了一手");
+      }
+      if (nightRec && nextRec && nightRec.to && nextRec.from && nightRec.to !== nextRec.from) {
+        add(d0.date, "值班", "交接链条断裂", "提示",
+          "值班接班人「" + nightRec.to + "」与次日白班交接人「" + nextRec.from + "」对不上，中间可能漏了一手");
+      }
+    }
+    return out;
+  }
+
+  function doCheck() {
+    if (loading) return;
+    var btn = $("btnCheck");
+    btn.disabled = true;
+    apiList().then(function (rows) {
+      cache = (rows || []).map(fromRow);
+      $("setupBar").style.display = "none";
+      var iss = runCheck(7);
+      if (!iss.length) {
+        btn.disabled = false;
+        $("checkCount").textContent = "";
+        $("checkBox").innerHTML = "<p class='note is-ok'>最近 7 天交接齐全，没查出问题。</p>";
+        toast("最近 7 天交接齐全");
+        return null;
+      }
+      var today = todayStr();
+      var me = myName();
+      var rowsToSave = iss.map(function (x) {
+        return {
+          id: "sc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          user_id: (cloud.user && cloud.user.id) || null,
+          check_date: today,
+          shift_date: x.date,
+          shift_type: x.type,
+          check_type: "自动",
+          item: x.item,
+          level: x.level,
+          issue: x.issue,
+          rectify_status: "待整改",
+          checker: me,
+          created_by: me
+        };
+      });
+      return apiCheckList().then(function (exist) {
+        var have = {};
+        (exist || []).forEach(function (x) { have[x.shift_date + "|" + x.shift_type + "|" + x.item] = true; });
+        var fresh = rowsToSave.filter(function (x) {
+          return !have[x.shift_date + "|" + x.shift_type + "|" + x.item];
+        });
+        return apiCheckSave(fresh);
+      }).then(function () {
+        return apiCheckList();
+      }).then(function (list) {
+        btn.disabled = false;
+        checkCache = Array.isArray(list) ? list : [];
+        paintChecks();
+        toast("查出 " + iss.length + " 条问题");
+      });
+    }).catch(function (e) {
+      btn.disabled = false;
+      if (isNoTable(e)) $("setupBar").style.display = "";
+      toast("检查失败：" + friendlyErr(e));
+    });
+  }
+
+  function fixCheck(id) {
+    var note = prompt("整改情况（例：已补填完整、已向当事人核实并纠正）");
+    if (note === null) return;
+    note = String(note).trim();
+    if (!note) { toast("写一句整改情况再提交"); return; }
+    apiCheckPatch(id, { rectify_status: "已整改", rectify_note: note }).then(function () {
+      toast("已标记整改");
+      for (var i = 0; i < checkCache.length; i++) {
+        if (checkCache[i].id === id) {
+          checkCache[i].rectify_status = "已整改";
+          checkCache[i].rectify_note = note;
+        }
+      }
+      paintChecks();
+    }).catch(function (e) { toast("保存失败：" + friendlyErr(e)); });
+  }
+
+  function skipCheck(id) {
+    apiCheckPatch(id, { rectify_status: "无需整改" }).then(function () {
+      toast("已标记无需整改");
+      for (var i = 0; i < checkCache.length; i++) {
+        if (checkCache[i].id === id) checkCache[i].rectify_status = "无需整改";
+      }
+      paintChecks();
+    }).catch(function (e) { toast("保存失败：" + friendlyErr(e)); });
+  }
+
+  /* ---------- 导出 ---------- */
+  function download(content, filename, mime) {
+    try {
+      var blob = new Blob(["\ufeff" + content], { type: mime || "application/vnd.ms-excel;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = filename; a.style.display = "none";
+      document.body.appendChild(a); a.click();
+      setTimeout(function () {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 1500);
+      toast("已导出 " + filename);
+    } catch (e) {
+      toast("导出失败，换系统浏览器打开再试");
+    }
+  }
+
+  function csvSafe(v) { return String(v == null ? "" : v); }
+
+  function xlsHead() {
+    return '<html><head><meta charset="utf-8"><style>' +
+      "table{border-collapse:collapse;font-family:SimSun,serif;font-size:10pt}" +
+      "th,td{border:1px solid #000;padding:3px 5px;mso-number-format:'\\@'}" +
+      "th{background:#eee;font-weight:bold;text-align:center}" +
+      "</style></head><body><table><tr>";
+  }
+
+  function buildLedgerXls(rows) {
+    var head = ["序号", "班次日期", "班次", "交接班记事", "交接人", "接班人", "交接时间", "接班确认人", "接班确认时间", "填报人", "填报时间"];
+    var h = xlsHead();
+    for (var i = 0; i < head.length; i++) h += "<th>" + head[i] + "</th>";
+    h += "</tr>";
+    for (var r = 0; r < rows.length; r++) {
+      var x = rows[r];
+      h += "<tr>";
+      h += "<td>" + (r + 1) + "</td>";
+      h += "<td>" + csvSafe(x.date) + "</td>";
+      h += "<td>" + csvSafe(x.type) + "</td>";
+      h += "<td>" + csvSafe(x.content) + "</td>";
+      h += "<td>" + csvSafe(x.from) + "</td>";
+      h += "<td>" + csvSafe(x.to) + "</td>";
+      h += "<td>" + csvSafe(x.time) + "</td>";
+      h += "<td>" + csvSafe(x.receiveBy) + "</td>";
+      h += "<td>" + csvSafe(String(x.receiveAt || "").replace("T", " ").slice(0, 19)) + "</td>";
+      h += "<td>" + csvSafe(x.createdBy) + "</td>";
+      h += "<td>" + csvSafe(String(x.at || "").replace("T", " ").slice(0, 19)) + "</td>";
+      h += "</tr>";
+    }
+    h += "</table></body></html>";
+    return h;
+  }
+
+  function buildCheckXls(rows) {
+    var head = ["序号", "检查日期", "班次日期", "班次", "检查类型", "检查项", "等级", "问题描述", "整改状态", "整改说明", "检查人"];
+    var h = xlsHead();
+    for (var i = 0; i < head.length; i++) h += "<th>" + head[i] + "</th>";
+    h += "</tr>";
+    for (var r = 0; r < rows.length; r++) {
+      var x = rows[r];
+      h += "<tr>";
+      h += "<td>" + (r + 1) + "</td>";
+      h += "<td>" + csvSafe(x.check_date) + "</td>";
+      h += "<td>" + csvSafe(x.shift_date) + "</td>";
+      h += "<td>" + csvSafe(x.shift_type) + "</td>";
+      h += "<td>" + csvSafe(x.check_type) + "</td>";
+      h += "<td>" + csvSafe(x.item) + "</td>";
+      h += "<td>" + csvSafe(x.level) + "</td>";
+      h += "<td>" + csvSafe(x.issue) + "</td>";
+      h += "<td>" + csvSafe(x.rectify_status) + "</td>";
+      h += "<td>" + csvSafe(x.rectify_note) + "</td>";
+      h += "<td>" + csvSafe(x.checker) + "</td>";
+      h += "</tr>";
+    }
+    h += "</table></body></html>";
+    return h;
+  }
+
+  /* ---------- 刷新 ---------- */
+  function refreshAll() {
+    if (!cloud.token && !cloud.refresh) return;
+    if (loading) return;
+    loading = true;
+    $("ledgerBox").innerHTML = "<p class='note'>正在读取…</p>";
+    return apiList().then(function (rows) {
+      loading = false;
+      cache = (rows || []).map(fromRow);
+      $("setupBar").style.display = "none";
+      paintShiftBar();
+      paintPrev();
+      paintRecent();
+      paintLedger();
+      paintNames();
+      syncForm();
+      return apiCheckList().then(function (list) {
+        checkCache = Array.isArray(list) ? list : [];
+        paintChecks();
+      }).catch(function () {
+        checkCache = [];
+        paintChecks();
+      });
+    }).catch(function (e) {
+      loading = false;
+      if (isNoTable(e)) {
+        $("setupBar").style.display = "";
+        $("ledgerBox").innerHTML = "<p class='note is-warn'>云端还没建表，先点「本班」页上的「复制建表语句」去 Supabase 跑一下。</p>";
+      } else {
+        $("ledgerBox").innerHTML = "<p class='note is-bad'>读取失败：" + esc(friendlyErr(e)) + "</p>";
+      }
+    });
+  }
+
+  function switchTab(name) {
+    ["home", "ledger", "check"].forEach(function (k) {
+      var btn = $("tabbtn-" + k);
+      var panel = $("panel-" + k);
+      var on = k === name;
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      panel.classList.toggle("is-on", on);
+    });
+    if (name === "home") { paintShiftBar(); paintPrev(); paintRecent(); }
+    if (name === "ledger") paintLedger();
+    if (name === "check") paintChecks();
+    window.scrollTo(0, 0);
+  }
+
+  function closestBtn(el) {
+    while (el && el !== document) {
+      if (el.tagName === "BUTTON") return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  /* ---------- 绑定 ---------- */
+  $("tabbtn-home").addEventListener("click", function () { switchTab("home"); });
+  $("tabbtn-ledger").addEventListener("click", function () { switchTab("ledger"); });
+  $("tabbtn-check").addEventListener("click", function () { switchTab("check"); });
+  $("btnLogin").addEventListener("click", doLogin);
+  $("aPwd").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
+  $("btnLogout").addEventListener("click", doLogout);
+  $("btnSetup").addEventListener("click", copySql);
+  $("btnSave").addEventListener("click", doSave);
+  $("btnReset").addEventListener("click", function () {
+    $("sfContent").value = "";
+    $("sfFrom").value = myName();
+    $("sfTo").value = "";
+    var c = curShift();
+    $("sfDate").value = c.date;
+    $("sfType").value = c.type;
+    var n = new Date();
+    $("sfTime").value = pad(n.getHours()) + ":" + pad(n.getMinutes());
+    $("editHint").textContent = "";
+  });
+  $("sfDate").addEventListener("change", syncForm);
+  $("sfType").addEventListener("change", syncForm);
+  $("btnQuery").addEventListener("click", paintLedger);
+  $("btnCheck").addEventListener("click", doCheck);
+
+  $("btnXls").addEventListener("click", function () {
+    var rows = filtered().slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.type < b.type ? -1 : 1;
+    });
+    if (!rows.length) { toast("没有可导出的记录"); return; }
+    download(buildLedgerXls(rows), "交接台账_" + ($("lgFrom").value || "全部") + "_" + ($("lgTo").value || todayStr()) + ".xls");
+  });
+
+  $("btnCheckXls").addEventListener("click", function () {
+    if (!checkCache.length) { toast("还没有检查记录"); return; }
+    download(buildCheckXls(checkCache), "交接检查台账_" + todayStr() + ".xls");
+  });
+
+  $("ledgerBox").addEventListener("click", function (ev) {
+    var b = closestBtn(ev.target);
+    if (!b) return;
+    var ed = b.getAttribute("data-edit");
+    var dl = b.getAttribute("data-del");
+    if (ed) { loadForEdit(ed); return; }
+    if (dl) { delRec(dl); return; }
+  });
+
+  $("checkBox").addEventListener("click", function (ev) {
+    var b = closestBtn(ev.target);
+    if (!b) return;
+    var fx = b.getAttribute("data-fix");
+    var sk = b.getAttribute("data-skip");
+    if (fx) { fixCheck(fx); return; }
+    if (sk) { skipCheck(sk); return; }
+  });
+
+  /* ---------- 启动 ---------- */
+  setInterval(function () {
+    var n = new Date();
+    var el = $("sbClock");
+    if (el) el.textContent = pad(n.getHours()) + ":" + pad(n.getMinutes());
+  }, 30000);
+
+  try { boot(); } catch (e) {
+    var box = document.createElement("div");
+    box.style.cssText = "padding:20px;font-family:system-ui,sans-serif;color:#a5281f";
+    box.textContent = "页面初始化失败：" + (e && e.message ? e.message : "未知错误") + "。请用系统浏览器打开。";
+    document.body.insertBefore(box, document.body.firstChild);
+  }
+})();
+</script>
+</body>
+</html>
