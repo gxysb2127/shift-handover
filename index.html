@@ -272,10 +272,10 @@
         </label>
 
         <div class="row" style="margin-bottom:10px">
-          <label class="fld"><span>交接人（我） <b class="req">*</b></span><input type="text" id="sfFrom" list="nameList" autocomplete="off"></label>
-          <label class="fld"><span>接班人（下一班） <b class="req">*</b></span><input type="text" id="sfTo" list="nameList" autocomplete="off" placeholder="下一班谁值班"></label>
+          <label class="fld" style="flex:1"><span>本班验收员 <b class="req">*</b></span><input type="text" id="sfFrom" list="nameList" autocomplete="off" placeholder="只填本班的人。白班填两名，用顿号分开，例：张三、李四"></label>
         </div>
         <datalist id="nameList"></datalist>
+        <p class="note" style="margin:0 0 10px">只填本班的人，<b>不用填下一班是谁</b>。下一班登录后点「我已接班」，系统自动记上他的名字，链条就接上了。<br>一个班只填一份：上班时在「上一班交给你」点确认，下班时填这一份。</p>
 
         <div class="actions">
           <button class="btn btn-primary" type="button" id="btnSave">提交本班交接</button>
@@ -320,7 +320,7 @@
           <button class="btn btn-primary" type="button" id="btnCheck">检查最近 7 天</button>
           <button class="btn" type="button" id="btnCheckXls">导出 Excel</button>
         </div>
-        <p class="note">查七项：<b>漏交接、未确认接班、签名缺失、自交自接</b>（严重）；<b>内容过简、交接时间异常、交接链条断裂</b>（提示）。<br>链条断裂 = 白班接班人 ≠ 当晚值班交接人，或值班接班人 ≠ 次日白班交接人。这条只有系统查得出来，翻本子看不出来。</p>
+        <p class="note">查七项：<b>漏交接、未确认接班、签名缺失、自交自接</b>（严重）；<b>内容过简、交接时间异常、交接链条断裂</b>（提示）。<br>链条断裂 = 白班被谁点了「我已接班」，那个人就该是当晚值班登记的本班人员；对不上说明中间漏了一手。这条只有系统查得出来，翻本子看不出来。</p>
         <div class="tbbox" id="checkBox"><p class="note">点上面「检查最近 7 天」跑一次。</p></div>
       </div>
     </div>
@@ -608,6 +608,20 @@
     });
   }
 
+  /* ---------- 名字工具 ---------- */
+  function splitNames(s) {
+    var a = String(s || "").split(/[、,，\/／;；\s]+/);
+    var out = [];
+    for (var i = 0; i < a.length; i++) { var t = a[i].trim(); if (t) out.push(t); }
+    return out;
+  }
+  function hasName(list, one) {
+    if (!one) return false;
+    var a = splitNames(list);
+    for (var i = 0; i < a.length; i++) if (a[i] === one) return true;
+    return false;
+  }
+
   /* ---------- 数据 ---------- */
   function fromRow(r) {
     return {
@@ -645,7 +659,6 @@
           shift_type: rec.type,
           content: rec.content,
           handover_person: rec.from,
-          receiver_person: rec.to,
           handover_time: rec.time,
           created_by: rec.createdBy
         }]
@@ -852,8 +865,7 @@
       "<div class='card-bd'>" +
       "<div class='prev-body'>" + esc(rec.content) + "</div>" +
       "<div class='prev-meta'>" +
-      "<span>交接人 <b>" + esc(rec.from || "—") + "</b></span>" +
-      "<span>接班人 <b>" + esc(rec.to || "—") + "</b></span>" +
+      "<span>本班验收员 <b>" + esc(rec.from || "—") + "</b></span>" +
       "<span>交接时间 <b>" + esc(rec.time || "—") + "</b></span>" +
       "</div>" +
       "<div class='actions'>" + stamp +
@@ -876,8 +888,8 @@
   function doReceive(rec) {
     var me = myName();
     if (!me) { toast("读取不到你的名字，重新登录一下"); return; }
-    if (rec.to && rec.to !== me) {
-      if (!confirm("这条交接写的接班人是「" + rec.to + "」，你是「" + me + "」。确认由你代接？")) return;
+    if (rec.receiveBy && rec.receiveBy !== me) {
+      if (!confirm("这条已经由「" + rec.receiveBy + "」点过接班了，要改成你（" + me + "）吗？")) return;
     }
     var btn = $("btnReceive");
     if (btn) btn.disabled = true;
@@ -915,14 +927,14 @@
         rows.push({ date: dstr, type: t, rec: rec, st: st, cls: cls });
       });
     }
-    var h = "<table class='tb'><tr><th>班次</th><th>状态</th><th>交接人 → 接班人</th></tr>";
+    var h = "<table class='tb'><tr><th>班次</th><th>状态</th><th>本班验收员</th></tr>";
     for (var r = 0; r < rows.length; r++) {
       var x = rows[r];
       var color = x.cls === "ok" ? "var(--ok)" : (x.cls === "bad" ? "var(--bad)" : (x.cls === "wait" ? "var(--warn)" : "var(--ink-3)"));
       h += "<tr>";
       h += "<td class='em'>" + esc(mmdd(x.date)) + " " + esc(x.type) + "</td>";
       h += "<td style='color:" + color + ";font-weight:600;white-space:nowrap'>" + esc(x.st) + "</td>";
-      h += "<td class='em'>" + (x.rec ? esc(x.rec.from || "—") + " → " + esc(x.rec.to || "—") : "—") + "</td>";
+      h += "<td class='em'>" + (x.rec ? esc(x.rec.from || "—") : "—") + "</td>";
       h += "</tr>";
     }
     h += "</table>";
@@ -948,14 +960,13 @@
       box.innerHTML = "<p class='note'>这个日期段还没有交接记录。</p>";
       return;
     }
-    var h = "<table class='tb'><tr><th>班次</th><th>交接班记事</th><th>交接人</th><th>接班人</th><th>交接时间</th><th>接班确认</th><th></th></tr>";
+    var h = "<table class='tb'><tr><th>班次</th><th>交接班记事</th><th>本班验收员</th><th>交接时间</th><th>接班确认人</th><th></th></tr>";
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       h += "<tr>";
       h += "<td class='em'>" + esc(mmdd(r.date)) + "<br>" + esc(r.type) + "</td>";
       h += "<td class='tx'>" + esc(r.content || "") + "</td>";
       h += "<td class='em'>" + esc(r.from || "—") + "</td>";
-      h += "<td class='em'>" + esc(r.to || "—") + "</td>";
       h += "<td class='em'>" + esc(r.time || "—") + "</td>";
       h += "<td class='em'>" + (r.receiveAt ? "✓ " + esc(r.receiveBy || "") : "<span style='color:var(--warn)'>待确认</span>") + "</td>";
       h += "<td><button class='mini' type='button' data-edit='" + esc(r.id) + "'>修改</button>" +
@@ -1008,9 +1019,9 @@
     var me = myName();
     if (me) { seen[me] = 1; names.push(me); }
     for (var i = 0; i < cache.length; i++) {
-      var pair = [cache[i].from, cache[i].to];
-      for (var j = 0; j < pair.length; j++) {
-        var n = String(pair[j] || "").trim();
+      var arr = splitNames(cache[i].from);
+      for (var j = 0; j < arr.length; j++) {
+        var n = arr[j];
         if (n && !seen[n]) { seen[n] = 1; names.push(n); }
       }
     }
@@ -1029,7 +1040,6 @@
       hint.textContent = "本班已填报，改完重新提交会覆盖";
       $("sfContent").value = hit.content;
       $("sfFrom").value = hit.from || myName();
-      $("sfTo").value = hit.to;
       $("sfTime").value = hit.time || $("sfTime").value;
     } else {
       hint.textContent = "本班还没填报";
@@ -1043,15 +1053,15 @@
     var type = String($("sfType").value || "").trim();
     var content = String($("sfContent").value || "").trim();
     var from = String($("sfFrom").value || "").trim();
-    var to = String($("sfTo").value || "").trim();
     var time = String($("sfTime").value || "").trim();
 
     if (!dateStr) { toast("先选班次日期"); return; }
     if (!type) { toast("先选班次"); return; }
     if (!content) { toast("交接班记事不能空"); $("sfContent").focus(); return; }
-    if (!from) { toast("填交接人"); $("sfFrom").focus(); return; }
-    if (!to) { toast("填接班人，下一班谁值班"); $("sfTo").focus(); return; }
-    if (from === to) { toast("交接人和接班人不能是同一个人"); $("sfTo").focus(); return; }
+    if (!from) { toast("填本班验收员"); $("sfFrom").focus(); return; }
+    if (type === "白班" && splitNames(from).length < 2) {
+      if (!confirm("白班一般两名验收员，现在只填了「" + from + "」。确认按一人提交？")) { $("sfFrom").focus(); return; }
+    }
 
     var old = null;
     for (var i = 0; i < cache.length; i++) {
@@ -1062,7 +1072,7 @@
     var now = new Date();
     var rec = {
       id: old ? old.id : "sh" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-      date: dateStr, type: type, content: content, from: from, to: to,
+      date: dateStr, type: type, content: content, from: from, to: "",
       time: time || (pad(now.getHours()) + ":" + pad(now.getMinutes())),
       createdBy: myName()
     };
@@ -1089,7 +1099,6 @@
     $("sfType").value = r.type;
     $("sfContent").value = r.content;
     $("sfFrom").value = r.from;
-    $("sfTo").value = r.to;
     $("sfTime").value = r.time || "";
     $("editHint").textContent = "正在修改 " + r.date + " " + r.type;
     switchTab("home");
@@ -1146,15 +1155,15 @@
       var plain = String(rec.content || "").replace(/\s/g, "");
       if (plain.length < 10) add(e.date, e.type, "内容过简", "提示", "交接记事只有 " + plain.length + " 个字，交代不清");
 
-      if (!rec.from || !rec.to) {
-        add(e.date, e.type, "签名缺失", "严重", "交接人或接班人未填写");
-      } else if (rec.from === rec.to) {
-        add(e.date, e.type, "自交自接", "严重", "交接人和接班人是同一人（" + rec.from + "）");
+      if (!rec.from) {
+        add(e.date, e.type, "签名缺失", "严重", "本班验收员未填写");
+      } else if (rec.receiveBy && hasName(rec.from, rec.receiveBy)) {
+        add(e.date, e.type, "自交自接", "严重", "接班确认人和本班验收员是同一人（" + rec.receiveBy + "）");
       }
 
       if (!rec.receiveAt && afterStartH >= 2) {
         add(e.date, e.type, "未确认接班", "严重",
-          "已接班 " + afterStartH + " 小时，接班人（" + (rec.to || "未填") + "）还没点「我已接班」");
+          "下一班已经上班 " + afterStartH + " 小时，还没人点「我已接班」");
       }
 
       var tm = String(rec.time || "");
@@ -1175,13 +1184,13 @@
       var dayRec = map[keyOf(d0.date, "白班")];
       var nightRec = map[keyOf(d0.date, "值班")];
       var nextRec = map[keyOf(nextDayStr(d0.date), "白班")];
-      if (dayRec && nightRec && dayRec.to && nightRec.from && dayRec.to !== nightRec.from) {
+      if (dayRec && nightRec && dayRec.receiveBy && nightRec.from && !hasName(nightRec.from, dayRec.receiveBy)) {
         add(d0.date, "白班", "交接链条断裂", "提示",
-          "白班接班人「" + dayRec.to + "」与当晚值班交接人「" + nightRec.from + "」对不上，中间可能漏了一手");
+          "白班是「" + dayRec.receiveBy + "」点的接班确认，但当晚值班登记的本班人员是「" + nightRec.from + "」，中间可能漏了一手");
       }
-      if (nightRec && nextRec && nightRec.to && nextRec.from && nightRec.to !== nextRec.from) {
+      if (nightRec && nextRec && nightRec.receiveBy && nextRec.from && !hasName(nextRec.from, nightRec.receiveBy)) {
         add(d0.date, "值班", "交接链条断裂", "提示",
-          "值班接班人「" + nightRec.to + "」与次日白班交接人「" + nextRec.from + "」对不上，中间可能漏了一手");
+          "值班是「" + nightRec.receiveBy + "」点的接班确认，但次日白班登记的本班人员是「" + nextRec.from + "」，中间可能漏了一手");
       }
     }
     return out;
@@ -1298,7 +1307,7 @@
   }
 
   function buildLedgerXls(rows) {
-    var head = ["序号", "班次日期", "班次", "交接班记事", "交接人", "接班人", "交接时间", "接班确认人", "接班确认时间", "填报人", "填报时间"];
+    var head = ["序号", "班次日期", "班次", "交接班记事", "本班验收员", "交接时间", "接班确认人", "接班确认时间", "填报人", "填报时间"];
     var h = xlsHead();
     for (var i = 0; i < head.length; i++) h += "<th>" + head[i] + "</th>";
     h += "</tr>";
@@ -1310,7 +1319,6 @@
       h += "<td>" + csvSafe(x.type) + "</td>";
       h += "<td>" + csvSafe(x.content) + "</td>";
       h += "<td>" + csvSafe(x.from) + "</td>";
-      h += "<td>" + csvSafe(x.to) + "</td>";
       h += "<td>" + csvSafe(x.time) + "</td>";
       h += "<td>" + csvSafe(x.receiveBy) + "</td>";
       h += "<td>" + csvSafe(String(x.receiveAt || "").replace("T", " ").slice(0, 19)) + "</td>";
@@ -1426,7 +1434,6 @@
   $("btnReset").addEventListener("click", function () {
     $("sfContent").value = "";
     $("sfFrom").value = myName();
-    $("sfTo").value = "";
     var c = curShift();
     $("sfDate").value = c.date;
     $("sfType").value = c.type;
