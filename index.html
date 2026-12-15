@@ -247,7 +247,12 @@
         <p class="note is-warn" id="setupBar" style="display:none">
           <b>云端交接表还没建</b>，现在填了存不进去。
           <button class="btn btn-sm" type="button" id="btnSetup" style="margin-left:8px">复制建表语句</button>
+          <button class="btn btn-sm btn-ghost" type="button" id="btnShowSql" style="margin-left:6px">查看 SQL</button>
         </p>
+        <div id="sqlBox" style="display:none;margin:8px 0 4px">
+          <p class="note" style="margin-bottom:6px">下面是完整建表语句，点一下文本框会自动全选，Ctrl+C 复制，粘到 Supabase 的 <b>SQL Editor</b> 里点 Run。</p>
+          <textarea id="sqlTa" readonly spellcheck="false" style="width:100%;height:220px;font-family:Consolas,Menlo,monospace;font-size:12px;line-height:1.5;padding:10px;border:1px solid #d5dbe3;border-radius:8px;background:#fbfcfd;resize:vertical"></textarea>
+        </div>
         <p class="note" id="fillTip">下班前把本班情况写清楚：设备运行、料场和卸车、待处理事项、异常及处理进度、下一班要注意什么。<b>提交之后，下一班的人登录就能看到。</b></p>
 
         <div class="row">
@@ -698,9 +703,11 @@
 
   /* ---------- 建表语句 ---------- */
   var SETUP_SQL = [
+    "-- 交接班系统建表：全部复制，粘贴到 Supabase SQL Editor，点 Run 执行一次即可",
+    "",
     "create table if not exists shift_handovers(",
     "  id text primary key,",
-    "  user_id uuid references users(id) on delete set null,",
+    "  user_id uuid,",
     "  shift_date date not null,",
     "  shift_type text not null,",
     "  content text,",
@@ -719,13 +726,14 @@
     "drop policy if exists shift_handovers_w on shift_handovers;",
     "drop policy if exists shift_handovers_u on shift_handovers;",
     "drop policy if exists shift_handovers_d on shift_handovers;",
-    "create policy shift_handovers_r on shift_handovers for select using(auth.uid() is not null);",
-    "create policy shift_handovers_w on shift_handovers for insert with check(auth.uid() is not null);",
-    "create policy shift_handovers_u on shift_handovers for update using(auth.uid() is not null) with check(auth.uid() is not null);",
-    "create policy shift_handovers_d on shift_handovers for delete using(auth.uid() in(select id from users where role='admin' and approved=true));",
+    "create policy shift_handovers_r on shift_handovers for select using (auth.uid() is not null);",
+    "create policy shift_handovers_w on shift_handovers for insert with check (auth.uid() is not null);",
+    "create policy shift_handovers_u on shift_handovers for update using (auth.uid() is not null) with check (auth.uid() is not null);",
+    "create policy shift_handovers_d on shift_handovers for delete using (auth.uid() is not null);",
+    "",
     "create table if not exists shift_checks(",
     "  id text primary key,",
-    "  user_id uuid references users(id) on delete set null,",
+    "  user_id uuid,",
     "  check_date date not null,",
     "  shift_date date not null,",
     "  shift_type text not null,",
@@ -746,22 +754,42 @@
     "drop policy if exists shift_checks_w on shift_checks;",
     "drop policy if exists shift_checks_u on shift_checks;",
     "drop policy if exists shift_checks_d on shift_checks;",
-    "create policy shift_checks_r on shift_checks for select using(auth.uid() is not null);",
-    "create policy shift_checks_w on shift_checks for insert with check(auth.uid() is not null);",
-    "create policy shift_checks_u on shift_checks for update using(auth.uid() is not null) with check(auth.uid() is not null);",
-    "create policy shift_checks_d on shift_checks for delete using(auth.uid() in(select id from users where role='admin' and approved=true));",
+    "create policy shift_checks_r on shift_checks for select using (auth.uid() is not null);",
+    "create policy shift_checks_w on shift_checks for insert with check (auth.uid() is not null);",
+    "create policy shift_checks_u on shift_checks for update using (auth.uid() is not null) with check (auth.uid() is not null);",
+    "create policy shift_checks_d on shift_checks for delete using (auth.uid() is not null);",
+    "",
     "create or replace function shift_fetch(p_key text, p_days int default 7)",
-    "returns jsonb language plpgsql security definer set search_path = public",
+    "returns jsonb",
+    "language plpgsql",
+    "security definer",
+    "set search_path = public",
     "as $$",
-    "declare v jsonb;",
+    "declare",
+    "  v jsonb;",
     "begin",
-    "  if p_key is distinct from 'shift_2026_gxys' then raise exception 'forbidden'; end if;",
-    "  select coalesce(jsonb_agg(to_jsonb(t) order by t.shift_date, t.shift_type), '[]'::jsonb) into v",
-    "  from (select shift_date::text as shift_date, shift_type, content, handover_person, receiver_person,",
-    "               handover_time, receive_at::text as receive_at, receive_by, created_by",
-    "        from shift_handovers where shift_date >= current_date - p_days) t;",
+    "  if p_key is distinct from 'shift_2026_gxys' then",
+    "    raise exception 'forbidden';",
+    "  end if;",
+    "  select coalesce(jsonb_agg(to_jsonb(t) order by t.shift_date, t.shift_type), '[]'::jsonb)",
+    "    into v",
+    "  from (",
+    "    select shift_date::text as shift_date,",
+    "           shift_type,",
+    "           content,",
+    "           handover_person,",
+    "           receiver_person,",
+    "           handover_time,",
+    "           receive_at::text as receive_at,",
+    "           receive_by,",
+    "           created_by",
+    "    from shift_handovers",
+    "    where shift_date >= current_date - p_days",
+    "  ) t;",
     "  return v;",
-    "end $$;",
+    "end;",
+    "$$;",
+    "",
     "grant execute on function shift_fetch(text, int) to anon, authenticated;"
   ].join("\n");
 
@@ -1383,6 +1411,17 @@
   $("aPwd").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
   $("btnLogout").addEventListener("click", doLogout);
   $("btnSetup").addEventListener("click", copySql);
+  $("btnShowSql").addEventListener("click", function () {
+    var box = $("sqlBox");
+    var ta = $("sqlTa");
+    if (!ta.value) ta.value = SETUP_SQL;
+    if (box.style.display === "none") {
+      box.style.display = "";
+      ta.focus(); ta.select();
+    } else {
+      box.style.display = "none";
+    }
+  });
   $("btnSave").addEventListener("click", doSave);
   $("btnReset").addEventListener("click", function () {
     $("sfContent").value = "";
